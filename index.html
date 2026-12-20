@@ -1,1 +1,104 @@
 
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoL Live Analyzer</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090e19;color:#e9edf5;font-family:Arial,sans-serif;padding:25px}
+.container{max-width:1100px;margin:auto}
+header{padding:20px 0;border-bottom:1px solid #263249}
+h1{color:#d9b45b;letter-spacing:2px}
+.sub{color:#91a0b8}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:25px}
+.panel{background:#131d30;border:1px solid #293952;border-radius:12px;padding:20px}
+h2{font-size:18px}
+textarea{width:100%;height:180px;background:#0a1220;color:white;border:1px solid #35445e;border-radius:8px;padding:12px;resize:vertical}
+button{background:#c5a04c;color:#111827;border:0;padding:14px 22px;border-radius:8px;font-weight:bold;cursor:pointer;margin-top:20px}
+button:hover{background:#e4c16b}
+.result{background:#131d30;border-radius:12px;padding:20px;margin-top:22px;min-height:120px}
+.stat{display:inline-block;background:#202d43;padding:12px;border-radius:8px;margin:5px}
+.good{color:#62d69b}.warn{color:#f2c66d}
+@media(max-width:700px){.teams{grid-template-columns:1fr}body{padding:12px}}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<h1>LOL LIVE ANALYZER</h1>
+<p class="sub">TAKIM VE RAKİP PERFORMANS ANALİZİ</p>
+</header>
+
+<div class="teams">
+<section class="panel">
+<h2 class="good">KENDİ TAKIMIN</h2>
+<p class="sub">Her satıra oyuncu, şampiyon ve KDA yaz.</p>
+<textarea id="ally" placeholder="Oyuncu1, Ahri, 4/2/5&#10;Oyuncu2, Lee Sin, 2/3/8&#10;Oyuncu3, Yasuo, 6/4/2"></textarea>
+</section>
+
+<section class="panel">
+<h2 class="warn">RAKİP TAKIM</h2>
+<p class="sub">Rakip oyuncuların bilgilerini gir.</p>
+<textarea id="enemy" placeholder="Rakip1, Zed, 5/2/3&#10;Rakip2, Jinx, 3/4/2&#10;Rakip3, Lux, 2/3/6"></textarea>
+</section>
+</div>
+
+<button onclick="analyze()">TAKIMLARI ANALİZ ET</button>
+
+<section class="result" id="result">
+<h2>MAÇ ANALİZİ</h2>
+<p class="sub">Takım bilgilerini girerek analizi başlat.</p>
+</section>
+</div>
+
+<script>
+function parse(id){
+ return document.getElementById(id).value.trim().split("\n")
+ .filter(x=>x.trim()).map(line=>{
+  const p=line.split(",");
+  const k=(p[2]||"0/0/0").trim().split("/").map(Number);
+  return {
+   name:(p[0]||"Oyuncu").trim(),
+   champ:(p[1]||"Bilinmiyor").trim(),
+   k:k[0]||0,d:k[1]||0,a:k[2]||0
+  };
+ });
+}
+
+function analyze(){
+ const ally=parse("ally"), enemy=parse("enemy");
+ const out=document.getElementById("result");
+ if(!ally.length||!enemy.length){
+  out.innerHTML="<h2>Eksik bilgi</h2><p>İki takıma da oyuncu bilgisi gir.</p>";
+  return;
+ }
+ function stats(team){
+  const k=team.reduce((s,p)=>s+p.k,0);
+  const d=team.reduce((s,p)=>s+p.d,0);
+  const a=team.reduce((s,p)=>s+p.a,0);
+  return {k,d,a,ratio:d===0?k+a:(k+a)/d};
+ }
+ const a=stats(ally),e=stats(enemy);
+ function players(team){
+  return team.map(p=>`<div class="stat"><b>${safe(p.name)}</b><br>${safe(p.champ)}<br>KDA: ${p.k}/${p.d}/${p.a}</div>`).join("");
+ }
+ function safe(s){
+  return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ }
+ const advantage=a.ratio>e.ratio?"Girilen KDA verisine göre kendi takımının oranı daha yüksek.":a.ratio<e.ratio?"Girilen KDA verisine göre rakibin oranı daha yüksek.":"Takımların KDA oranları eşit.";
+ out.innerHTML=`
+ <h2>MAÇ ANALİZİ</h2>
+ <div class="stat">Kendi takım KDA: ${a.ratio.toFixed(2)}</div>
+ <div class="stat">Rakip KDA: ${e.ratio.toFixed(2)}</div>
+ <div class="stat">Kendi takım K/D/A: ${a.k}/${a.d}/${a.a}</div>
+ <div class="stat">Rakip K/D/A: ${e.k}/${e.d}/${e.a}</div>
+ <h3 class="good">Kendi takımın</h3>${players(ally)}
+ <h3 class="warn">Rakip takım</h3>${players(enemy)}
+ <h3>Genel değerlendirme</h3><p>${advantage}</p>
+ <p class="sub">Bu değerlendirme yalnızca girilen KDA bilgilerine dayanır. Maç kazanma ihtimalini göstermez.</p>`;
+}
+</script>
+</body>
+</html>
